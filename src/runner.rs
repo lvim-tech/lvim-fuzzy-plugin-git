@@ -180,7 +180,14 @@ impl Ssh {
         let _ = std::fs::create_dir_all(&dir);
         // `LVIM_GIT_SSH`: another program than `ssh` (a wrapper, or a stand-in in a test)
         let mut c = Command::new(std::env::var("LVIM_GIT_SSH").ok().filter(|p| !p.is_empty()).unwrap_or_else(|| "ssh".into()));
-        c.arg("-o").arg("ControlMaster=auto").arg("-o").arg(format!("ControlPath={}/ctl-%C", dir.display())).arg("-o").arg("ControlPersist=120").arg("-o").arg("ConnectTimeout=20");
+        c.arg("-o")
+            .arg("ControlMaster=auto")
+            .arg("-o")
+            .arg(format!("ControlPath={}/ctl-%C", dir.display()))
+            .arg("-o")
+            .arg("ControlPersist=120")
+            .arg("-o")
+            .arg("ConnectTimeout=20");
         if let Some(p) = t.port {
             c.arg("-p").arg(p.to_string());
         }
@@ -213,7 +220,11 @@ impl Runner for Ssh {
         let prompt = !reading;
         let quoted: Vec<String> = args.iter().map(|a| sh_quote(a)).collect();
         let opt = if reading { "GIT_OPTIONAL_LOCKS=0 " } else { "" };
-        let line = format!("cd {} && GIT_TERMINAL_PROMPT=0 GIT_EDITOR=true GIT_SEQUENCE_EDITOR=true {opt}git -c core.quotepath=off {}", sh_quote(cwd), quoted.join(" "));
+        let line = format!(
+            "cd {} && GIT_TERMINAL_PROMPT=0 GIT_EDITOR=true GIT_SEQUENCE_EDITOR=true {opt}git -c core.quotepath=off {}",
+            sh_quote(cwd),
+            quoted.join(" ")
+        );
         run(self.command(&line, prompt), input).map_err(|e| format!("ssh {}: {e}", self.0.host))
     }
 

@@ -72,7 +72,11 @@ pub fn stage(r: &Repo, paths: &[String]) -> Result<(), String> {
 
 /// Take the paths out of the index (their changes stay in the work tree).
 pub fn unstage(r: &Repo, paths: &[String]) -> Result<(), String> {
-    if has_head(r) { git(r, &with_paths(&["restore", "--staged"], paths)).map(drop) } else { git(r, &with_paths(&["rm", "--cached", "-r", "-q"], paths)).map(drop) }
+    if has_head(r) {
+        git(r, &with_paths(&["restore", "--staged"], paths)).map(drop)
+    } else {
+        git(r, &with_paths(&["rm", "--cached", "-r", "-q"], paths)).map(drop)
+    }
 }
 
 /// Give up the changes of the work tree: tracked paths go back to the index, `untracked` ones are deleted.
@@ -307,7 +311,10 @@ pub struct Branch {
 }
 
 pub fn branches(r: &Repo) -> Result<Vec<Branch>, String> {
-    let out = reading(r, &["for-each-ref", "--format=%(HEAD)%09%(refname)%09%(refname:short)%09%(upstream:short)%09%(contents:subject)", "refs/heads", "refs/remotes"])?;
+    let out = reading(
+        r,
+        &["for-each-ref", "--format=%(HEAD)%09%(refname)%09%(refname:short)%09%(upstream:short)%09%(contents:subject)", "refs/heads", "refs/remotes"],
+    )?;
     Ok(out
         .lines()
         .filter_map(|l| {
@@ -521,7 +528,9 @@ pub fn ignore(r: &Repo, rel: &str, dir: bool) -> Result<(), String> {
     let line = format!("/{}{}", rel.trim_matches('/'), if dir { "/" } else { "" });
     let q = sh_quote(&line);
     // the file may not end with a newline: it gets one before the new line
-    let script = format!("touch .gitignore && grep -qxF -- {q} .gitignore || {{ [ -z \"$(tail -c1 .gitignore)\" ] || echo >> .gitignore; printf '%s\\n' {q} >> .gitignore; }}");
+    let script = format!(
+        "touch .gitignore && grep -qxF -- {q} .gitignore || {{ [ -z \"$(tail -c1 .gitignore)\" ] || echo >> .gitignore; printf '%s\\n' {q} >> .gitignore; }}"
+    );
     let o = r.run.shell(&r.root, &script)?;
     if o.ok { Ok(()) } else { Err(format!(".gitignore: {}", o.stderr.trim())) }
 }

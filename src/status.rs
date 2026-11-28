@@ -89,7 +89,13 @@ fn heavier(a: char, b: char) -> char {
 
 impl Mark {
     fn merge(self, o: Mark) -> Mark {
-        Mark { kind: self.kind.max(o.kind), staged: self.staged || o.staged, unstaged: self.unstaged || o.unstaged, x: heavier(self.x, o.x), y: heavier(self.y, o.y) }
+        Mark {
+            kind: self.kind.max(o.kind),
+            staged: self.staged || o.staged,
+            unstaged: self.unstaged || o.unstaged,
+            x: heavier(self.x, o.x),
+            y: heavier(self.y, o.y),
+        }
     }
 }
 
@@ -243,7 +249,11 @@ impl Status {
         if self.repo.as_ref().is_some_and(Repo::is_remote) {
             return dir.strip_prefix(&self.root).ok().map(|r| r.to_string_lossy().trim_matches('/').to_string());
         }
-        let rel = dir.strip_prefix(&self.root).map(Path::to_path_buf).or_else(|_| dir.canonicalize().and_then(|c| c.strip_prefix(&self.root).map(Path::to_path_buf).map_err(std::io::Error::other))).ok()?;
+        let rel = dir
+            .strip_prefix(&self.root)
+            .map(Path::to_path_buf)
+            .or_else(|_| dir.canonicalize().and_then(|c| c.strip_prefix(&self.root).map(Path::to_path_buf).map_err(std::io::Error::other)))
+            .ok()?;
         Some(rel.to_string_lossy().trim_matches('/').to_string())
     }
 

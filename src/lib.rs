@@ -263,18 +263,26 @@ pub fn answer(ctx: &Value) -> Result<Value, String> {
     let root = ops::root_in(&run, dir).ok_or_else(|| "not in a git work tree".to_string())?;
     let r = &ops::Repo { root, run };
     Ok(match call {
-        "branches" => json!({"op": "branches", "branches": ops::branches(r)?.iter().map(|b| json!({"name": b.name, "current": b.current, "remote": b.remote, "upstream": b.upstream, "subject": b.subject})).collect::<Vec<_>>()}),
+        "branches" => {
+            json!({"op": "branches", "branches": ops::branches(r)?.iter().map(|b| json!({"name": b.name, "current": b.current, "remote": b.remote, "upstream": b.upstream, "subject": b.subject})).collect::<Vec<_>>()})
+        }
         "log" => {
             let n = ctx["n"].as_u64().or(cfg["log"].as_u64()).unwrap_or(200) as usize;
             let commits = ops::log(r, ctx["path"].as_str(), n)?;
             json!({"op": "log", "commits": commits.iter().map(|c| json!({"hash": c.hash, "short": c.short, "author": c.author, "date": c.date, "ago": c.ago, "subject": c.subject})).collect::<Vec<_>>()})
         }
-        "diff" => json!({"op": "text", "text": ops::diff(r, ctx["path"].as_str(), ctx["staged"].as_bool().unwrap_or(false), ctx["untracked"].as_bool().unwrap_or(false))?}),
+        "diff" => {
+            json!({"op": "text", "text": ops::diff(r, ctx["path"].as_str(), ctx["staged"].as_bool().unwrap_or(false), ctx["untracked"].as_bool().unwrap_or(false))?})
+        }
         "show" => json!({"op": "text", "text": ops::show(r, text(ctx, "rev")?)?}),
         "blame" => json!({"op": "text", "text": ops::blame(r, text(ctx, "path")?)?}),
         "stashes" => json!({"op": "stashes", "stashes": ops::stash_list(r)?.iter().map(|(rf, s)| json!({"ref": rf, "subject": s})).collect::<Vec<_>>()}),
-        "tags" => json!({"op": "tags", "tags": ops::tags(r)?.iter().map(|t| json!({"name": t.name, "hash": t.hash, "subject": t.subject})).collect::<Vec<_>>()}),
-        "submodules" => json!({"op": "submodules", "submodules": ops::submodules(r)?.iter().map(|s| json!({"path": s.path, "hash": s.hash, "state": s.state.to_string(), "describe": s.describe})).collect::<Vec<_>>()}),
+        "tags" => {
+            json!({"op": "tags", "tags": ops::tags(r)?.iter().map(|t| json!({"name": t.name, "hash": t.hash, "subject": t.subject})).collect::<Vec<_>>()})
+        }
+        "submodules" => {
+            json!({"op": "submodules", "submodules": ops::submodules(r)?.iter().map(|s| json!({"path": s.path, "hash": s.hash, "state": s.state.to_string(), "describe": s.describe})).collect::<Vec<_>>()})
+        }
         "run" => {
             let paths = strings(&ctx["paths"]);
             let name = ctx["name"].as_str().unwrap_or("");
@@ -347,14 +355,21 @@ fn button_answer(call: &str, ctx: &Value) -> Result<Value, String> {
     match call {
         // two files: the two marked, or the one under the cursor and the file of that name in the other panel
         "diff_files" => {
-            let files: Vec<std::path::PathBuf> = ctx["files"].as_array().map(|a| a.iter().filter_map(|f| f.as_str().map(Into::into)).collect()).unwrap_or_default();
+            let files: Vec<std::path::PathBuf> =
+                ctx["files"].as_array().map(|a| a.iter().filter_map(|f| f.as_str().map(Into::into)).collect()).unwrap_or_default();
             let (a, b) = match files.as_slice() {
                 [a, b] => (a.clone(), b.clone()),
                 [a] => {
-                    let Some(other) = path("other_dir") else { return Ok(message("diff: mark two files, or put the other panel on a folder with the same file")) };
+                    let Some(other) = path("other_dir") else {
+                        return Ok(message("diff: mark two files, or put the other panel on a folder with the same file"));
+                    };
                     let b = other.join(a.file_name().unwrap_or_default());
                     if !b.is_file() {
-                        return Ok(message(&format!("diff: {} has no {} to compare with (or mark two files)", other.display(), a.file_name().unwrap_or_default().to_string_lossy())));
+                        return Ok(message(&format!(
+                            "diff: {} has no {} to compare with (or mark two files)",
+                            other.display(),
+                            a.file_name().unwrap_or_default().to_string_lossy()
+                        )));
                     }
                     (a.clone(), b)
                 }
@@ -379,7 +394,19 @@ fn button_answer(call: &str, ctx: &Value) -> Result<Value, String> {
             }
             // the two letters in the colour of the change, then the path
             let colour = |code: &str| {
-                if code == "??" { "teal" } else if code.contains('U') || code.contains('D') { "red" } else if code.contains('M') { "yellow" } else if code.contains('A') { "green" } else if code.contains('R') { "cyan" } else { "comment" }
+                if code == "??" {
+                    "teal"
+                } else if code.contains('U') || code.contains('D') {
+                    "red"
+                } else if code.contains('M') {
+                    "yellow"
+                } else if code.contains('A') {
+                    "green"
+                } else if code.contains('R') {
+                    "cyan"
+                } else {
+                    "comment"
+                }
             };
             let items: Vec<Value> = list
                 .iter()

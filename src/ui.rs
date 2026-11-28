@@ -80,10 +80,19 @@ fn cx(ctx: &Value) -> Result<Cx, String> {
     let dir = ctx["dir"].as_str().ok_or("no folder")?;
     let run = runner_of(ctx);
     let cfg = &ctx["config"];
-    let st = status::read_in(run, dir, cfg["ignored"].as_bool().unwrap_or(true), cfg["untracked"].as_str().unwrap_or("normal"))?.ok_or("not in a git work tree")?;
+    let st =
+        status::read_in(run, dir, cfg["ignored"].as_bool().unwrap_or(true), cfg["untracked"].as_str().unwrap_or("normal"))?.ok_or("not in a git work tree")?;
     let repo = st.repo.clone().ok_or("not in a git work tree")?;
     let base = st.base(std::path::Path::new(dir)).unwrap_or_default();
-    Ok(Cx { repo, base, st, names: strs(&ctx["names"]), dirs: strs(&ctx["dirs"]), arg: ctx["arg"].as_str().unwrap_or("").to_string(), data: ctx["data"].as_str().unwrap_or("").to_string() })
+    Ok(Cx {
+        repo,
+        base,
+        st,
+        names: strs(&ctx["names"]),
+        dirs: strs(&ctx["dirs"]),
+        arg: ctx["arg"].as_str().unwrap_or("").to_string(),
+        data: ctx["data"].as_str().unwrap_or("").to_string(),
+    })
 }
 
 impl Cx {
@@ -215,10 +224,66 @@ fn short(h: &str) -> &str {
 /// The answer to a button's call, `None` when the call is not one of these.
 pub fn answer(call: &str, ctx: &Value) -> Option<Ans> {
     const CALLS: &[&str] = &[
-        "stage", "unstage", "discard", "do_discard", "remove", "do_remove", "ignore", "rename", "do_rename", "stage_all", "unstage_all", "commit", "amend", "do_commit", "ui_diff", "diff_toggle",
-        "hunk_stage", "hunk_unstage", "hunk_discard", "blame", "ui_log", "ui_log_all", "ui_show", "ui_branches", "switch", "new_branch", "do_new_branch", "branch_delete", "merge", "rebase", "merge_run",
-        "rebase_run", "continue", "abort", "do_abort", "resolve", "resolve_run", "fetch", "pull", "push", "stash", "do_stash", "ui_stashes", "stash_pop", "stash_apply", "stash_drop", "stash_show",
-        "tags", "tag_show", "tag_switch", "tag_push", "tag_delete", "new_tag", "do_tag", "modules", "module_go", "modules_update", "module_update", "modules_update_all", "refresh",
+        "stage",
+        "unstage",
+        "discard",
+        "do_discard",
+        "remove",
+        "do_remove",
+        "ignore",
+        "rename",
+        "do_rename",
+        "stage_all",
+        "unstage_all",
+        "commit",
+        "amend",
+        "do_commit",
+        "ui_diff",
+        "diff_toggle",
+        "hunk_stage",
+        "hunk_unstage",
+        "hunk_discard",
+        "blame",
+        "ui_log",
+        "ui_log_all",
+        "ui_show",
+        "ui_branches",
+        "switch",
+        "new_branch",
+        "do_new_branch",
+        "branch_delete",
+        "merge",
+        "rebase",
+        "merge_run",
+        "rebase_run",
+        "continue",
+        "abort",
+        "do_abort",
+        "resolve",
+        "resolve_run",
+        "fetch",
+        "pull",
+        "push",
+        "stash",
+        "do_stash",
+        "ui_stashes",
+        "stash_pop",
+        "stash_apply",
+        "stash_drop",
+        "stash_show",
+        "tags",
+        "tag_show",
+        "tag_switch",
+        "tag_push",
+        "tag_delete",
+        "new_tag",
+        "do_tag",
+        "modules",
+        "module_go",
+        "modules_update",
+        "module_update",
+        "modules_update_all",
+        "refresh",
     ];
     if !CALLS.contains(&call) {
         return None;
@@ -250,7 +315,9 @@ fn run(call: &str, c: &Cx, ctx: &Value) -> Ans {
             if !untracked.is_empty() {
                 text.push_str("\nUntracked ones are deleted.");
             }
-            Ok(json!([{"op": "confirm", "title": "Discard changes", "text": text, "then": "do_discard", "data": json!({"tracked": tracked, "untracked": untracked}).to_string()}]))
+            Ok(
+                json!([{"op": "confirm", "title": "Discard changes", "text": text, "then": "do_discard", "data": json!({"tracked": tracked, "untracked": untracked}).to_string()}]),
+            )
         }
         "do_discard" => {
             let d: Value = serde_json::from_str(&c.arg).unwrap_or_default();
@@ -274,7 +341,9 @@ fn run(call: &str, c: &Cx, ctx: &Value) -> Ans {
         }
         "rename" => {
             let t = first()?;
-            Ok(json!([{"op": "input", "prompt": "git mv — the new name", "value": t.name, "then": "do_rename", "data": json!({"from": t.rel, "base": c.base}).to_string()}]))
+            Ok(
+                json!([{"op": "input", "prompt": "git mv — the new name", "value": t.name, "then": "do_rename", "data": json!({"from": t.rel, "base": c.base}).to_string()}]),
+            )
         }
         "do_rename" => {
             let name = c.arg.trim();
@@ -289,7 +358,9 @@ fn run(call: &str, c: &Cx, ctx: &Value) -> Ans {
         "stage_all" => unit("add all", ops::stage_all(r)),
         "unstage_all" => unit("unstage all", ops::unstage_all(r)),
         "commit" => Ok(json!([{"op": "input", "prompt": "Commit message", "value": "", "then": "do_commit", "data": "commit"}])),
-        "amend" => Ok(json!([{"op": "input", "prompt": "Amend the last commit — its message", "value": ops::last_message(r), "then": "do_commit", "data": "amend"}])),
+        "amend" => {
+            Ok(json!([{"op": "input", "prompt": "Amend the last commit — its message", "value": ops::last_message(r), "then": "do_commit", "data": "amend"}]))
+        }
         "do_commit" => {
             let said = ops::commit(r, c.arg.trim(), c.data == "amend")?;
             done(if c.data == "amend" { "amend" } else { "commit" }, &said)
@@ -305,7 +376,8 @@ fn run(call: &str, c: &Cx, ctx: &Value) -> Ans {
         }
         "hunk_stage" | "hunk_unstage" | "hunk_discard" => {
             let (idx, d) = from_text(c);
-            let (path, staged, untracked) = (d["path"].as_str().unwrap_or("").to_string(), d["staged"].as_bool().unwrap_or(false), d["untracked"].as_bool().unwrap_or(false));
+            let (path, staged, untracked) =
+                (d["path"].as_str().unwrap_or("").to_string(), d["staged"].as_bool().unwrap_or(false), d["untracked"].as_bool().unwrap_or(false));
             let text = ops::diff(r, Some(&path), staged, untracked)?;
             let lines: Vec<String> = text.lines().map(str::to_string).collect();
             let hs = ops::hunks(&lines);
@@ -421,7 +493,9 @@ fn run(call: &str, c: &Cx, ctx: &Value) -> Ans {
         }
         "abort" => {
             let st = state.ok_or("nothing in progress")?;
-            Ok(json!([{"op": "confirm", "title": "Give up", "text": format!("Abort the {st} in progress? Its changes are lost."), "then": "do_abort", "data": st}]))
+            Ok(
+                json!([{"op": "confirm", "title": "Give up", "text": format!("Abort the {st} in progress? Its changes are lost."), "then": "do_abort", "data": st}]),
+            )
         }
         "do_abort" => unit(&format!("{} --abort", c.arg), ops::abort(r, &c.arg)),
         "resolve" => {
@@ -480,7 +554,9 @@ fn run(call: &str, c: &Cx, ctx: &Value) -> Ans {
         }
         "tag_push" => done("push tag", &ops::push_tag(r, &c.arg)?),
         "tag_delete" => unit("tag -d", ops::delete_tag(r, &c.arg)),
-        "new_tag" => Ok(json!([{"op": "input", "prompt": "New tag at the head — a name (and, after a space, a message: an annotated tag)", "value": "", "then": "do_tag"}])),
+        "new_tag" => Ok(
+            json!([{"op": "input", "prompt": "New tag at the head — a name (and, after a space, a message: an annotated tag)", "value": "", "then": "do_tag"}]),
+        ),
         "do_tag" => {
             let v = c.arg.trim();
             let (name, msg) = v.split_once(' ').map_or((v, ""), |(n, m)| (n, m.trim()));
