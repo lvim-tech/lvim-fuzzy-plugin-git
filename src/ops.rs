@@ -5,7 +5,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use lvim_fuzzy_plugin::askpass::sh_quote;
+use lvim_fuzzy_plugin::types::quote as sh_quote;
 
 pub use crate::runner::{Local, Repo, Runner, SshTarget};
 
@@ -332,6 +332,10 @@ pub fn checkout(r: &Repo, branch: &Branch) -> Result<(), String> {
 }
 
 pub fn new_branch(r: &Repo, name: &str) -> Result<(), String> {
+    // a name that starts with `-` would be read by git as an option
+    if name.starts_with('-') {
+        return Err("a branch name cannot start with -".into());
+    }
     git(r, &["switch", "-c", name]).map(drop)
 }
 
@@ -544,6 +548,7 @@ mod tests {
     use std::process::Command;
 
     fn repo(name: &str) -> Repo {
+        // (the repository outlives this function: the test takes it down with `rm`)
         let d = std::env::temp_dir().join(format!("lvim-git-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();

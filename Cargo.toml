@@ -5,7 +5,7 @@ edition = "2024"
 license = "BSD-3-Clause"
 description = "The git plugin of the lvim fuzzy tools: the state of a work tree (status marks, branch, ahead / behind) and the operations on it (stage, commit, branches, stash, log, diff, push / pull), on the git program; the tools draw"
 repository = "https://github.com/lvim-tech/lvim-fuzzy-plugin-git"
-rust-version = "1.85"
+rust-version = "1.88"
 
 [lib]
 name = "lvim_fuzzy_plugin_git"

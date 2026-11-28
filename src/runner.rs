@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::Arc;
 
-use lvim_fuzzy_plugin::askpass::sh_quote;
+use lvim_fuzzy_plugin::types::quote as sh_quote;
 
 /// What a command did.
 pub struct Output {
@@ -234,8 +234,7 @@ mod tests {
 
     #[test]
     fn a_server_is_reached_with_ssh_and_the_same_operations_work_there() {
-        let d = std::env::temp_dir().join(format!("lvim-git-ssh-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&d);
+        let d = lvim_fuzzy_plugin::testutil::TempDir::new("lvim-git-ssh", "t");
         let work = d.join("work");
         std::fs::create_dir_all(&work).unwrap();
         // a stand-in for ssh: it runs the last argument (the line for the server) with sh, here

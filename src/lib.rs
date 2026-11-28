@@ -118,19 +118,43 @@ fn runner_of(ctx: &Value) -> Arc<dyn runner::Runner> {
     }
 }
 
+/// The colours of the letters of a mark — DATA: the terminal program draws with them through this plugin's `view`, and the Neovim client
+/// asks the plugin `meta` for the same tables, so a letter has one colour in both. The index's letter (the first one) is green unless:
+pub const MARK_X: [(char, &str); 1] = [('U', "red")];
+/// The colour of an index letter that is not in [`MARK_X`].
+pub const MARK_X_DEFAULT: &str = "green";
+/// The work tree's letter (the second one): by letter.
+pub const MARK_Y: [(char, &str); 7] = [('U', "red"), ('D', "red"), ('M', "yellow"), ('A', "green"), ('R', "cyan"), ('?', "teal"), ('!', "comment")];
+/// The colour of a work tree letter that is not in [`MARK_Y`].
+pub const MARK_Y_DEFAULT: &str = "yellow";
+/// The parts of the path bar's git segment: the branch, a state in progress, ahead, behind.
+pub const BAR_BRANCH: &str = "magenta";
+pub const BAR_STATE: &str = "red bold";
+pub const BAR_AHEAD: &str = "green";
+pub const BAR_BEHIND: &str = "red";
+/// The counts of the bar: (what, its sign, its colour).
+pub const BAR_COUNTS: [(&str, &str, &str); 4] = [("staged", "+", "green"), ("changed", "~", "yellow"), ("untracked", "?", "teal"), ("conflicted", "!", "red")];
+
 /// The colour of one of the two letters of a mark (`col` 0: the index, 1: the work tree).
 fn letter_colour(c: char, col: u8) -> &'static str {
-    match (c, col) {
-        (' ', _) => "",
-        ('U', _) | ('D', 1) => "red",
-        (_, 0) => "green",
-        ('M', _) => "yellow",
-        ('A', _) => "green",
-        ('R', _) => "cyan",
-        ('?', _) => "teal",
-        ('!', _) => "comment",
-        _ => "yellow",
+    if c == ' ' {
+        return "";
     }
+    let (table, other): (&[(char, &str)], &str) = if col == 0 { (&MARK_X, MARK_X_DEFAULT) } else { (&MARK_Y, MARK_Y_DEFAULT) };
+    table.iter().find(|(l, _)| *l == c).map_or(other, |(_, colour)| colour)
+}
+
+/// The tables above as JSON (`meta`).
+fn meta() -> Value {
+    let table = |t: &[(char, &str)]| t.iter().map(|(c, col)| (c.to_string(), json!(col))).collect::<serde_json::Map<_, _>>();
+    json!({
+        "x": {"chars": table(&MARK_X), "default": MARK_X_DEFAULT},
+        "y": {"chars": table(&MARK_Y), "default": MARK_Y_DEFAULT},
+        "bar": {
+            "branch": BAR_BRANCH, "state": BAR_STATE, "ahead": BAR_AHEAD, "behind": BAR_BEHIND,
+            "counts": BAR_COUNTS.iter().map(|(n, s, c)| json!([n, s, c])).collect::<Vec<_>>(),
+        },
+    })
 }
 
 /// What the tool shows of a folder: the marks column (`cells`, with `flags` per entry for the `when` of the buttons), the branch and the counts
@@ -174,17 +198,17 @@ fn view(ctx: &Value, run: Arc<dyn runner::Runner>) -> Value {
         Some(b) => b.clone(),
         None => format!("({})", st.oid.chars().take(7).collect::<String>()),
     };
-    let mut seg: Vec<Value> = vec![json!([format!(" \u{e0a0} {branch}"), "magenta"])];
+    let mut seg: Vec<Value> = vec![json!([format!(" \u{e0a0} {branch}"), BAR_BRANCH])];
     if let Some(state) = &st.state {
-        seg.push(json!([format!(" {}", state.to_uppercase()), "red bold"]));
+        seg.push(json!([format!(" {}", state.to_uppercase()), BAR_STATE]));
     }
     if st.ahead > 0 {
-        seg.push(json!([format!(" ↑{}", st.ahead), "green"]));
+        seg.push(json!([format!(" ↑{}", st.ahead), BAR_AHEAD]));
     }
     if st.behind > 0 {
-        seg.push(json!([format!(" ↓{}", st.behind), "red"]));
+        seg.push(json!([format!(" ↓{}", st.behind), BAR_BEHIND]));
     }
-    for (n, sign, colour) in [(st.staged, "+", "green"), (st.changed, "~", "yellow"), (st.untracked, "?", "teal"), (st.conflicted, "!", "red")] {
+    for ((_, sign, colour), n) in BAR_COUNTS.iter().zip([st.staged, st.changed, st.untracked, st.conflicted]) {
         if n > 0 {
             seg.push(json!([format!(" {sign}{n}"), colour]));
         }
@@ -213,6 +237,9 @@ fn view(ctx: &Value, run: Arc<dyn runner::Runner>) -> Value {
 /// The answer to one call.
 pub fn answer(ctx: &Value) -> Result<Value, String> {
     let call = ctx["call"].as_str().unwrap_or("");
+    if call == "meta" {
+        return Ok(meta());
+    }
     if ["diff_files", "changes", "go"].contains(&call) {
         return button_answer(call, ctx);
     }
@@ -385,12 +412,30 @@ pub fn askpass(prompt: &str) -> i32 {
 
 #[cfg(test)]
 mod tests {
+    /// The letters keep the colours lvc has always shown, and `meta` serves the very tables the marks are drawn from.
+    #[test]
+    fn the_letters_have_their_colours_and_meta_serves_them() {
+        assert_eq!(letter_colour('M', 0), "green");
+        assert_eq!(letter_colour('U', 0), "red");
+        assert_eq!(letter_colour('M', 1), "yellow");
+        assert_eq!(letter_colour('D', 1), "red");
+        assert_eq!(letter_colour('R', 1), "cyan");
+        assert_eq!(letter_colour('?', 1), "teal");
+        assert_eq!(letter_colour('!', 1), "comment");
+        assert_eq!(letter_colour('Z', 1), "yellow");
+        assert_eq!(letter_colour(' ', 0), "");
+        let m = answer(&json!({"call": "meta"})).unwrap();
+        assert_eq!(m["y"]["chars"]["R"], "cyan");
+        assert_eq!(m["x"]["default"], "green");
+        assert_eq!(m["bar"]["counts"][0], json!(["staged", "+", "green"]));
+        assert_eq!(m["bar"]["counts"].as_array().unwrap().len(), 4);
+    }
+
     use super::*;
 
     #[test]
     fn the_buttons_of_the_tool_diff_two_files_list_the_changes_and_go_to_one() {
-        let d = std::env::temp_dir().join(format!("lvim-git-buttons-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&d);
+        let d = lvim_fuzzy_plugin::testutil::TempDir::new("lvim-git-buttons", "t");
         std::fs::create_dir_all(d.join("one")).unwrap();
         std::fs::create_dir_all(d.join("two")).unwrap();
         std::fs::write(d.join("one/f.txt"), "a\nb\n").unwrap();
@@ -410,11 +455,11 @@ mod tests {
         let text = s(&r[0]["text"]);
         assert!(text.contains("line 1\\n") && text.contains("line 40") && text.contains("twenty"), "{text}");
         // two marked files
-        let r = answer(&json!({"call": "diff_files", "files": [d.join("same.txt"), d.join("same2.txt")], "dir": d})).unwrap();
+        let r = answer(&json!({"call": "diff_files", "files": [d.join("same.txt"), d.join("same2.txt")], "dir": d.to_path_buf()})).unwrap();
         assert_eq!(r[0]["op"], "message");
         assert!(s(&r[0]["text"]).contains("same"));
         // nothing to compare with: said, not an error
-        let r = answer(&json!({"call": "diff_files", "files": [d.join("one/f.txt")], "other_dir": d.join("nowhere"), "dir": d})).unwrap();
+        let r = answer(&json!({"call": "diff_files", "files": [d.join("one/f.txt")], "other_dir": d.join("nowhere"), "dir": d.to_path_buf()})).unwrap();
         assert_eq!(r[0]["op"], "message");
         // the changes of a work tree
         let g = |a: &[&str]| assert!(std::process::Command::new("git").arg("-C").arg(&d).args(a).output().unwrap().status.success());
@@ -440,8 +485,7 @@ mod tests {
 
     #[test]
     fn calls_are_answered_as_json() {
-        let d = std::env::temp_dir().join(format!("lvim-git-plugin-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&d);
+        let d = lvim_fuzzy_plugin::testutil::TempDir::new("lvim-git-plugin", "t");
         std::fs::create_dir_all(&d).unwrap();
         let g = |a: &[&str]| assert!(std::process::Command::new("git").arg("-C").arg(&d).args(a).output().unwrap().status.success());
         g(&["init", "-q", "-b", "main"]);
